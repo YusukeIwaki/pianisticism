@@ -43,6 +43,8 @@ class GeminiLiveVoiceSession(
     override fun stopSpeaking() = TODO("Gemini Live: interrupt current turn")
     override fun startListening() = TODO("Gemini Live: stream 16kHz mic PCM (AudioRecord) over WSS")
     override fun stopListening() = TODO("Gemini Live: stop mic stream / send end-of-turn")
+    override fun setContinuousListening(enabled: Boolean) =
+        TODO("Gemini Live: keep the mic PCM stream open for the whole session; VAD/turn-taking is server-side")
     override fun setOutputEnabled(enabled: Boolean) { _outputEnabled.value = enabled }
     override fun release() = TODO("Gemini Live: close WSS session")
 }

@@ -70,15 +70,24 @@ fun HistoryScreen(onExit: () -> Unit) {
             }
 
             Spacer(Modifier.height(16.dp))
-            Text("自主練習", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("自主練習の日誌", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             if (sessions.isEmpty()) {
                 Text("まだありません。", style = MaterialTheme.typography.bodySmall)
             }
             sessions.asReversed().forEach { s ->
                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Column(Modifier.padding(12.dp)) {
-                        Text("${s.at.format(fmt)} ・ ${s.minutes}分 ・ スコア ${s.score}", fontWeight = FontWeight.Bold)
-                        Text(s.note, style = MaterialTheme.typography.bodySmall)
+                        Text("${s.at.format(fmt)} ・ ${s.minutes}分", fontWeight = FontWeight.Bold)
+                        if (s.methods.isNotEmpty()) {
+                            Text("方法: " + s.methods.joinToString("・") { it.label }, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(s.journal, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
+                        if (s.selfNote.isNotBlank()) {
+                            Text("本人メモ: ${s.selfNote}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
+                        }
+                        if (s.wantsCheck.isNotBlank()) {
+                            Text("見てほしい: ${s.wantsCheck}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        }
                     }
                 }
             }

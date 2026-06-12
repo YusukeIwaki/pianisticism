@@ -21,3 +21,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Pianisticism"
 include(":app")
+include(":core")
+include(":mltuning")

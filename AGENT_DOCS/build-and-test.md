@@ -16,16 +16,27 @@ Gradle プロジェクトは **`androidapp/`** 配下。必ず cd してから w
 ```sh
 cd androidapp
 ./gradlew :app:assembleDebug        # APK ビルド → app/build/outputs/apk/debug/app-debug.apk
-./gradlew :app:testDebugUnitTest    # JVM ユニットテスト
+./gradlew :app:testDebugUnitTest    # アプリの JVM ユニットテスト
+./gradlew :core:test                # 音響解析・シンセサイザ・domain のテスト（特徴量の感度検証を含む）
+./gradlew :mltuning:test            # 学習済み Evaluator モデルのホールドアウト単体評価（~2分）
 ```
 
-テスト結果 XML: `androidapp/app/build/test-results/testDebugUnitTest/*.xml`。
+テスト結果 XML: `androidapp/{app/build/test-results/testDebugUnitTest,core/build/test-results/test,mltuning/build/test-results/test}/*.xml`。
+
+## ML パイプライン（Evaluator モデルの再学習）
+
+```sh
+./gradlew :mltuning:generateDataset   # データセット収集（合成演奏→CSV、~10分。train.csv はキャッシュされ再利用される）
+./gradlew :mltuning:trainModel        # 学習 → core/src/main/resources/ai/pianisticism/analysis/evaluator-model.txt
+./gradlew :mltuning:test              # 再学習後は必ず通すこと（品質ゲート）
+```
 
 ## 検証の方針（重要）
 
-- 変更後は **`:app:testDebugUnitTest`（JVM ユニットテスト）で検証する**。これが信頼できるシグナル。
+- 変更後は **JVM ユニットテストで検証する**（`:app:testDebugUnitTest` ＋ 触ったモジュールの `:core:test` / `:mltuning:test`）。これが信頼できるシグナル。
 - **`adb install` や端末起動で「動作確認」しない**（明示的に頼まれない限り）。端末インストールはノイズが多く、ユーザ自身が実機で確認する。
-- 純粋ロジック（`domain/` の Planner / GapAnalyzer / LessonRules、`mock/` の Evaluator/Extractor/Progress）はテスト容易に保つ。ViewModel はプラットフォーム非依存（Android 型に依存しない）に保つとテストしやすい。
+- 純粋ロジック（`core/` の domain / analysis / synth、`mock/` の Progress 等）はテスト容易に保つ。ViewModel はプラットフォーム非依存（Android 型に依存しない）に保つとテストしやすい。
+- 音響解析（`core/analysis`）を触ったら `:core:test` の `FeatureSensitivityTest`（観点を注入した演奏で対応する特徴量が悪化するか）が落ちていないかを必ず見る。特徴量の定義を変えたらモデルの再学習が必要。
 
 ## 固定ツールチェイン（キャッシュヒット・互換性のため）
 

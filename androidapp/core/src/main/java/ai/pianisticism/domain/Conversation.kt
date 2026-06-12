@@ -44,6 +44,14 @@ value class TeacherMood(val value: Float) {
 /** 先生に状況を渡して発話を得るための入力。 */
 sealed interface CoachInput {
     data class Greeting(val piece: Piece?, val hasPlan: Boolean) : CoachInput
+
+    /** 直近の自主練習日誌を文脈として参照する（「練習記録を見ると…」）。 */
+    data class JournalReference(
+        val pieceTitle: String,
+        val minutes: Int,
+        val methodsLabel: String,
+        val wantsCheck: String,
+    ) : CoachInput
     data class GapNarration(val gap: GapAnalysis) : CoachInput
     data class ProposeMenu(val menu: PracticeMenu) : CoachInput
     data class Interrupt(val target: ImprovementRequestTarget) : CoachInput

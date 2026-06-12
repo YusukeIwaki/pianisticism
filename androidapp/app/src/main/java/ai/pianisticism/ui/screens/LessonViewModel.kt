@@ -92,6 +92,20 @@ class LessonViewModel : ViewModel() {
             pieceTitle = goal.piece.title,
         )
         addTurn(coach.reply(style, CoachInput.Greeting(goal.piece, repo.plan.value != null)))
+        // 直近の自主練習日誌があれば、文脈として参照する（常時監視ではなく記録を見る口調）。
+        repo.practiceSessions.value.lastOrNull()?.let { last ->
+            addTurn(
+                coach.reply(
+                    style,
+                    CoachInput.JournalReference(
+                        pieceTitle = last.pieceTitle,
+                        minutes = last.minutes,
+                        methodsLabel = last.methods.joinToString("・") { it.label },
+                        wantsCheck = last.wantsCheck,
+                    ),
+                )
+            )
+        }
         startTicker()
     }
 
@@ -178,6 +192,8 @@ class LessonViewModel : ViewModel() {
         val msg = task?.let { "では『${it.title}』をどうぞ。${it.instruction}" } ?: "では弾いてみましょう。"
         pushMessage(Speaker.TEACHER, msg)
         emitSpeak(msg)
+        // 演奏区間はマイクで聴く（実装が実マイクならここから録音される）
+        engine.startListening()
     }
 
     /** 演奏パッドのタップ＝「弾いている」シミュレーション。 */
@@ -230,6 +246,7 @@ class LessonViewModel : ViewModel() {
         val prof = repo.currentProficiency()?.overall ?: 0.3f
         val ctx = PracticeContext(goal.piece, _state.value.currentTask, style, attempt, prof)
         val eval = engine.diagnose(durationSec = _state.value.currentTask?.estimatedMinutes?.times(6) ?: 20, context = ctx)
+        engine.stopListening()
         val achieved = LessonRules.isAchieved(eval)
         eval.topTarget?.let { recordTarget(it) }
         _state.value.currentTask?.let { focusAreas.add(it.title) }
@@ -284,6 +301,7 @@ class LessonViewModel : ViewModel() {
     private fun endLesson() {
         if (_state.value.ended) return
         tickerJob?.cancel()
+        engine.stopListening()
         val durationMin = ((System.currentTimeMillis() - startMillis) / 60000L).toInt().coerceAtLeast(1)
         repo.addLessonRecord(
             LessonRecord(
@@ -356,6 +374,10 @@ class LessonViewModel : ViewModel() {
             comment = target.type.feedback,
         )
         if (target.measureHint.isNotBlank()) focusAreas.add(target.measureHint)
+    }
+
+    override fun onCleared() {
+        engine.stopListening()
     }
 
     private fun isComply(t: String) = listOf("直し", "はい", "すみ", "わかり", "了解", "やり").any { t.contains(it) }

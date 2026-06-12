@@ -1,0 +1,168 @@
+.page {
+  background: #f7f5ef;
+}
+
+.header {
+  padding: 40px 0 18px;
+}
+
+.title {
+  margin: 0;
+  color: #17202c;
+  font-size: 40px;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+
+.lead {
+  max-width: 760px;
+  margin: 12px 0 0;
+  color: #5d6877;
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  padding: 18px 0 56px;
+}
+
+.panel {
+  min-width: 0;
+  border: 1px solid rgba(23, 32, 44, .13);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .88);
+  box-shadow: 0 14px 34px rgba(23, 32, 44, .12);
+}
+
+.previewPanel {
+  display: grid;
+  place-items: center;
+  min-height: 620px;
+  padding: 32px;
+}
+
+.exportFrame {
+  width: min(512px, 100%);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: #dcefe8;
+}
+
+.icon {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  filter: drop-shadow(0 16px 22px rgba(23, 32, 44, .16));
+}
+
+.sidebar {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 18px;
+}
+
+.sectionTitle {
+  margin: 0;
+  color: #17202c;
+  font-size: 18px;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+
+.copy {
+  margin: 0;
+  color: #5d6877;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.downloads {
+  display: grid;
+  gap: 8px;
+}
+
+.downloadLink {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(23, 32, 44, .13);
+  border-radius: 8px;
+  color: #17202c;
+  background: #fffaf0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.downloadLink:hover {
+  color: #17202c;
+  text-decoration: none;
+  background: #fff4df;
+}
+
+.swatches {
+  display: grid;
+  gap: 8px;
+}
+
+.swatch {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 10px;
+  align-items: center;
+  color: #5d6877;
+  font-size: 13px;
+}
+
+.swatchColor {
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(23, 32, 44, .14);
+  border-radius: 8px;
+}
+
+.sizeStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+
+.sizeItem {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  color: #5d6877;
+  font-size: 12px;
+}
+
+@media (max-width: 996px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .previewPanel {
+    min-height: 520px;
+  }
+}
+
+@media (max-width: 640px) {
+  .header {
+    padding-top: 28px;
+  }
+
+  .title {
+    font-size: 30px;
+  }
+
+  .previewPanel {
+    min-height: 360px;
+    padding: 18px;
+  }
+}

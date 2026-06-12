@@ -17,6 +17,7 @@ class MockAiCoach(private val rng: Random = Random.Default) : AiCoach {
 
     override fun reply(style: TeacherStyle, input: CoachInput): CoachTurn = when (input) {
         is CoachInput.Greeting -> greeting(style, input)
+        is CoachInput.JournalReference -> journalReference(style, input)
         is CoachInput.GapNarration -> CoachTurn(
             text = input.gap.summary + " " + tail(style),
             suggestedReplies = listOf("メニューを見せて", "今日はこの曲を弾きたい"),
@@ -41,6 +42,28 @@ class MockAiCoach(private val rng: Random = Random.Default) : AiCoach {
         return CoachTurn(
             text = "$opener $pieceLine",
             suggestedReplies = listOf("今日のおすすめでお願いします", "弾きたいところがあります"),
+        )
+    }
+
+    private fun journalReference(style: TeacherStyle, i: CoachInput.JournalReference): CoachTurn {
+        // 「ずっと見ていた」ではなく、記録を参照する口調にする。
+        val head = "練習記録を見ると、『${i.pieceTitle}』を約${i.minutes}分"
+        val methods = if (i.methodsLabel.isBlank()) "練習していますね。" else "、${i.methodsLabel}で練習していますね。"
+        val tail = if (i.wantsCheck.isNotBlank()) {
+            "「${i.wantsCheck} を見てほしい」とあるので、そこから見ましょうか。"
+        } else {
+            when (style) {
+                TeacherStyle.SPARTAN -> "では、まず通して聴かせてください。"
+                TeacherStyle.WARM -> "今日はどこから見ましょうか。"
+                TeacherStyle.THEORIST -> "記録を踏まえて、どこを深掘りするか決めましょう。"
+                TeacherStyle.PRAGMATIST -> "では続きから効率よくいきましょう。"
+            }
+        }
+        return CoachTurn(
+            text = "$head$methods$tail",
+            suggestedReplies = if (i.wantsCheck.isNotBlank())
+                listOf("その箇所をお願いします", "今日のおすすめで", "別のところを弾きたい")
+            else listOf("今日のおすすめでお願いします", "弾きたいところがあります"),
         )
     }
 

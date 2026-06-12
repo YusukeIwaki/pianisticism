@@ -38,10 +38,16 @@ interface VoiceSession {
 
     fun stopSpeaking()
 
-    /** 生徒の音声入力を開始（権限が無ければ要求する）。 */
+    /** 生徒の音声入力を開始（権限が無ければ要求する）。単発。 */
     fun startListening()
 
     fun stopListening()
+
+    /**
+     * 連続音声入力のオン/オフ。オンの間はセッション中ずっと聴き続け、1発話ごとに自動で再開する。
+     * 先生の発話中は自動で一時停止し、終わると再開する。レッスンのように常時マイクを開けたいとき用。
+     */
+    fun setContinuousListening(enabled: Boolean)
 
     fun setOutputEnabled(enabled: Boolean)
 

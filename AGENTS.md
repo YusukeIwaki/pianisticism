@@ -6,7 +6,7 @@
 
 目標と現状のギャップを埋める **AIピアノレッスンアプリのプロトタイプ**（Android / Jetpack Compose / パッケージ `ai.pianisticism` / Pixel 10 想定）。
 
-正誤判定ではなく、**教師が「ここを言いたい」と思う点（= 改善要求点）を、崩れ・音楽性・工夫の余地の3観点で示し、対話で直し方まで返す**ことを狙う。特徴量抽出・評価・AI入出力・音声は**すべてモック**で、インターフェースの裏に隠れており個別に本物へ差し替えられる。
+正誤判定ではなく、**教師が「ここを言いたい」と思う点（= 改善要求点）を、崩れ・音楽性・工夫の余地の3観点で示し、対話で直し方まで返す**ことを狙う。**入力〜評価は実装済み**: マイク（AudioRecord）→ 音響解析（オンセット/ピッチ/拍格子 → 特徴量）→ 学習済みモデル（`:mltuning` で学習）が改善要求点を推定する。AI 対話（AiCoach/JournalWriter）と会話音声（VoiceSession）はモックのままで、インターフェースの裏に隠れており個別に本物へ差し替えられる。
 
 > 設計思想・概念モデル・各ユースケース（初期設定 / 計画生成 / 自主練習 / レッスン）は **Docusaurus ドキュメント `docs/docs/` が一次情報**。概念を知りたいときはそちらを読む（`intro.md` → `usecases/*` → `architecture.md` → `improvement-requests.md`）。
 
@@ -14,12 +14,16 @@
 
 ```
 README.md                                            プロジェクト概要
-androidapp/                                           Android アプリ（Gradle プロジェクト）
+androidapp/                                           Gradle プロジェクト（3 モジュール）
+  ├ app/                                             Android アプリ（UI・マイク入力・モック）
+  ├ core/                                            純 Kotlin/JVM: domain + 音響解析(analysis) + 演奏シンセサイザ(synth)
+  ├ mltuning/                                        ML パイプライン: データセット収集→学習→モデル単体評価
 docs/                                                Docusaurus 設計ドキュメント（概念の一次情報）
 AGENTS.md                                            ← これ
 AGENT_DOCS/                                          エージェント向けの細部
   ├ build-and-test.md                                ビルド/テスト・環境変数・ツールチェイン・gotcha
   ├ codebase-map.md                                  コードの所在・5つの差し替え seam・変更の入口
+  ├ self-practice-positioning.md                     自主練習を自動練習日誌として扱う設計メモ
   └ source/                                          構想・調査の原典アーカイブ（下記「構想・調査の原典」参照）
 ```
 
@@ -50,8 +54,9 @@ AGENT_DOCS/                                          エージェント向けの
 
 ## 守るべき規約（最重要のみ）
 
-- **検証は JVM ユニットテスト**（`:app:testDebugUnitTest`）。`adb install`/端末起動で確認しない（明示依頼時を除く）。
-- **モックはインターフェースの裏**に保つ（`MusicPerformanceInputSource` / `FeatureExtractor` / `Evaluator` / `AiCoach` / `VoiceSession`）。差し替えの単一窓口は `data/AppGraph.kt`。
+- **検証は JVM ユニットテスト**（`:app:testDebugUnitTest` / `:core:test` / `:mltuning:test`）。`adb install`/端末起動で確認しない（明示依頼時を除く）。
+- **実装もモックもインターフェースの裏**に保つ（`MusicPerformanceInputSource` / `FeatureExtractor` / `Evaluator` / `AiCoach` / `VoiceSession`）。差し替えの単一窓口は `data/AppGraph.kt`。マイク不可・モデル欠落時はモックへフォールバックし、アプリは止めない。
+- **Evaluator モデルを再学習したら**（`:mltuning:trainModel`）、必ず `:mltuning:test`（ホールドアウト単体評価）を通す。特徴量の定義（`core/analysis`）を変えたら再学習が必要。
 - 状態は **ViewModel + StateFlow** に保持し、画面回転で壊れないこと（`configChanges` + 状態の hoist 済み）。ViewModel は Android 非依存に保つ。
 - **入力は MIDI ではなくマイクのみ**（演奏を聴く）。音声対話はアプリ内 TTS + SpeechRecognizer（将来 Gemini Live に差し替え）。
 - ツールチェイン/依存バージョンは固定（理由は build-and-test.md）。安易に上げない。
@@ -59,5 +64,5 @@ AGENT_DOCS/                                          エージェント向けの
 
 ## 変更後にやること
 
-- アプリを変えたら `cd androidapp && ./gradlew :app:assembleDebug :app:testDebugUnitTest` を通す。
+- アプリを変えたら `cd androidapp && ./gradlew :app:assembleDebug :app:testDebugUnitTest` を通す。`core/`（domain/analysis/synth）を触ったら `:core:test`、モデルや学習パイプラインを触ったら `:mltuning:test` も通す。
 - 概念・仕様を変えたら **`docs/` の該当ページも更新**し、`cd docs && npm run build` を exit 0 で通す。

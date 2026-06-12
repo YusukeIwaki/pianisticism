@@ -18,7 +18,20 @@ const sidebars: SidebarsConfig = {
         'usecases/lesson',
       ],
     },
-    'architecture',
+    {
+      type: 'category',
+      label: 'アーキテクチャとモック設計',
+      collapsed: false,
+      link: {
+        type: 'doc',
+        id: 'architecture/index',
+      },
+      items: [
+        'architecture/lesson-ai-io',
+        'architecture/listening-and-ml',
+        'architecture/mock-design',
+      ],
+    },
     'improvement-requests',
   ],
 };

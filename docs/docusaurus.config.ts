@@ -77,6 +77,11 @@ const config: Config = {
           label: '設計ドキュメント',
         },
         {
+          to: '/icon-export',
+          label: 'アイコン',
+          position: 'left',
+        },
+        {
           href: 'https://github.com/YusukeIwaki/pianisticism',
           label: 'GitHub',
           position: 'right',

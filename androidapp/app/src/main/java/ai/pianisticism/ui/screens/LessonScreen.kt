@@ -62,19 +62,24 @@ fun LessonScreen(onExit: () -> Unit, vm: LessonViewModel = viewModel()) {
     val partial by voice.partial.collectAsStateWithLifecycle()
     val outputEnabled by voice.outputEnabled.collectAsStateWithLifecycle()
 
+    // レッスン中はマイクを常時オン（連続音声認識）。mute トグルで一時停止できる。
+    var micOn by rememberSaveable { mutableStateOf(true) }
+
     LaunchedEffect(Unit) { vm.startIfNeeded() }
     LaunchedEffect(Unit) { vm.speak.collect { voice.speak(it) } }
     LaunchedEffect(Unit) { voice.recognized.collect { vm.onUserText(it) } }
     LaunchedEffect(state.messages.size) {
         if (state.messages.isNotEmpty()) listState.animateScrollToItem(state.messages.lastIndex)
     }
+    // セッション開始〜終了の間、連続聴き取りを維持（終了/ミュートで停止）。
+    LaunchedEffect(state.ended, micOn) {
+        voice.setContinuousListening(micOn && !state.ended)
+    }
 
     // 戻る操作も誤終了防止のため確認ダイアログ経由にする。
     BackHandler(enabled = !state.ended) { vm.requestEndLesson() }
 
-    val onMicToggle: () -> Unit = {
-        if (listening) voice.stopListening() else { voice.stopSpeaking(); voice.startListening() }
-    }
+    val onMicToggle: () -> Unit = { micOn = !micOn }
 
     Scaffold(
         topBar = {
@@ -127,12 +132,13 @@ fun LessonScreen(onExit: () -> Unit, vm: LessonViewModel = viewModel()) {
                 )
             }
 
-            if (listening || partial.isNotEmpty()) {
+            if (voice.available && micOn && (listening || partial.isNotEmpty())) {
                 ListeningBanner(partial)
             }
             SuggestionRow(state.suggestedReplies, onClick = vm::onSuggestedReply)
             InputRow(
                 onSend = vm::onUserText,
+                micOn = micOn,
                 listening = listening,
                 onMicToggle = onMicToggle,
                 speechAvailable = voice.available,
@@ -229,6 +235,7 @@ private fun ListeningBanner(partial: String) {
 @Composable
 private fun InputRow(
     onSend: (String) -> Unit,
+    micOn: Boolean,
     listening: Boolean,
     onMicToggle: () -> Unit,
     speechAvailable: Boolean,
@@ -240,8 +247,9 @@ private fun InputRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (speechAvailable) {
+            // レッスン中は常時オン。タップでミュート/解除。
             FilledTonalButton(onClick = onMicToggle) {
-                Text(if (listening) "■ 停止" else "🎤")
+                Text(if (!micOn) "🔇" else if (listening) "🎤…" else "🎤")
             }
         }
         OutlinedTextField(

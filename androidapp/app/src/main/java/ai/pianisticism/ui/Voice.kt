@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -53,17 +55,22 @@ class MockVoiceSession(private val appContext: Context) : VoiceSession {
     /** 権限が無いとき Composable 側が権限要求を行うためのフック。 */
     var permissionRequester: () -> Unit = {}
 
+    /** 連続音声入力モード（レッスン中は常時オン）。 */
+    private var continuous = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     private var ttsReady = false
     private var counter = 0
     private val tts = TextToSpeech(appContext) { status ->
         if (status == TextToSpeech.SUCCESS) ttsReady = true
     }.apply {
         language = Locale.JAPANESE
+        setSpeechRate(2.0f) // モックの読み上げが遅いので約2倍速に
         setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) { _speaking.value = true }
-            override fun onDone(utteranceId: String?) { _speaking.value = false }
+            override fun onDone(utteranceId: String?) { _speaking.value = false; scheduleRestart() }
             @Suppress("OVERRIDE_DEPRECATION")
-            override fun onError(utteranceId: String?) { _speaking.value = false }
+            override fun onError(utteranceId: String?) { _speaking.value = false; scheduleRestart() }
         })
     }
 
@@ -93,11 +100,13 @@ class MockVoiceSession(private val appContext: Context) : VoiceSession {
                     ?.trim()
                 _partial.value = ""
                 if (!text.isNullOrEmpty()) _recognized.tryEmit(text)
+                scheduleRestart() // 連続モードなら聴き続ける
             }
 
             override fun onError(error: Int) {
                 _listening.value = false
                 _partial.value = ""
+                scheduleRestart() // 無音タイムアウト等でも、連続モードなら再開
             }
 
             override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -106,7 +115,9 @@ class MockVoiceSession(private val appContext: Context) : VoiceSession {
 
     override fun speak(text: String) {
         if (!_outputEnabled.value || !ttsReady || text.isBlank()) return
-        if (_listening.value) stopListening()
+        // 先に speaking を立てて、cancel 由来の再開レースを防ぐ。発話中はマイクを止める。
+        _speaking.value = true
+        pauseListening()
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "u${counter++}")
     }
 
@@ -121,6 +132,12 @@ class MockVoiceSession(private val appContext: Context) : VoiceSession {
             permissionRequester()
             return
         }
+        if (_speaking.value) return // 発話中は開始しない（終わってから再開する）
+        startListeningInternal(r)
+    }
+
+    private fun startListeningInternal(r: SpeechRecognizer) {
+        if (_listening.value) return
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ja-JP")
@@ -132,9 +149,31 @@ class MockVoiceSession(private val appContext: Context) : VoiceSession {
     }
 
     override fun stopListening() {
+        continuous = false
+        pauseListening()
+    }
+
+    /** continuous フラグを変えずに、いまの聴き取りだけ止める（発話のための一時停止）。 */
+    private fun pauseListening() {
         recognizer?.cancel()
         _listening.value = false
         _partial.value = ""
+    }
+
+    override fun setContinuousListening(enabled: Boolean) {
+        continuous = enabled
+        if (enabled) startListening() else pauseListening()
+    }
+
+    /** 連続モードのとき、発話中でなければ少し待って聴き取りを再開する。 */
+    private fun scheduleRestart() {
+        if (!continuous) return
+        mainHandler.postDelayed({
+            val r = recognizer ?: return@postDelayed
+            if (continuous && !_speaking.value && !_listening.value && hasPermission()) {
+                startListeningInternal(r)
+            }
+        }, 350)
     }
 
     override fun setOutputEnabled(enabled: Boolean) {
@@ -143,7 +182,9 @@ class MockVoiceSession(private val appContext: Context) : VoiceSession {
     }
 
     override fun release() {
-        stopListening()
+        continuous = false
+        mainHandler.removeCallbacksAndMessages(null)
+        pauseListening()
         recognizer?.destroy()
         tts.stop()
         tts.shutdown()
